@@ -74,7 +74,16 @@ CONFIG <- list(
   # la moyenne des 3 meilleures séances (SkillCorner), 27 % avec le maximum sur
   # 28 jours ; avec 1-2 séances dans la fenêtre, 39 % même avec la médiane, contre
   # 6 % à partir de 3 séances.
-  return_vmax_ref          = "median_weekly",  # ou "top3" (moyenne des 3 meilleures séances)
+  # Test du 03/12/2026 (scripts/test_vmax_reference.R, mêmes fenêtres) : la
+  # « meilleure moitié des séances » (Repeatable Max Speed, Hudl StatsBomb),
+  # comparée de façon symétrique (même calcul sur la fenêtre et la référence,
+  # arrondi vers le bas), fait aussi bien que la médiane des maxima
+  # hebdomadaires sur les faux déficits (11,7 % contre 11,6 % ; 5,9 % contre
+  # 5,8 % à partir de 3 séances), un peu mieux sur la dispersion (82 % des
+  # fenêtres à ±10 % contre 80 %) et sur la détection d'un déficit simulé de
+  # 15 % (85 % contre 81 %). Gain trop faible pour changer la référence par défaut.
+  return_vmax_ref          = "median_weekly",  # ou "top3", ou "best_half"
+  return_vmax_half_round   = "floor",  # "best_half", nombre impair de séances : "floor" ou "ceil"
   return_vmax_min_sessions = 3,
 
   # Effort relatif à l'opportunité (11_opportunity.R)

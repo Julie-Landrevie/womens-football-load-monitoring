@@ -18,8 +18,12 @@
 #   - vitesse maximale (maintenue 1 s) : maximum des 7 jours / médiane des
 #     maxima hebdomadaires de référence (jamais le maximum de 4 semaines),
 #     seulement si la fenêtre compte au moins `return_vmax_min_sessions`
-#     séances GPS ; option `return_vmax_ref = "top3"` (moyenne des 3 meilleures
-#     séances, comme SkillCorner), moins adaptée à une fenêtre de 7 jours.
+#     séances GPS ; options `return_vmax_ref = "top3"` (moyenne des 3 meilleures
+#     séances, comme SkillCorner), moins adaptée à une fenêtre de 7 jours, et
+#     `"best_half"` (moyenne de la meilleure moitié des séances, d'après la
+#     méthode Repeatable Max Speed de Hudl StatsBomb), appliquée à la fois à la
+#     référence et à la fenêtre (comparaison symétrique). Test du 03/12/2026 :
+#     scripts/test_vmax_reference.R.
 #
 # Convention : J1 = jour de la reprise. Une fenêtre complète de 7 jours
 # n'existe qu'à partir de J7 : c'est le jalon le plus précoce possible.
@@ -35,6 +39,17 @@
 suppressPackageStartupMessages({ library(dplyr); library(tidyr) })
 
 MILESTONE_LABELS <- c(srpe = "sRPE", hi = "HI", sprint = "Sprint", vmax = "Vmax")
+
+#' Moyenne de la meilleure moitié des maxima par séance (Repeatable Max Speed,
+#' Hudl StatsBomb). Nombre impair de séances : arrondi vers le bas (3 séances
+#' -> la meilleure ; 5 -> les 2 meilleures) ou vers le haut, selon
+#' `return_vmax_half_round`.
+vmax_best_half <- function(v, cfg = CONFIG) {
+  v <- v[!is.na(v)]
+  if (!length(v)) return(NA_real_)
+  k <- if (identical(cfg$return_vmax_half_round, "ceil")) ceiling(length(v) / 2) else max(1, length(v) %/% 2)
+  mean(sort(v, decreasing = TRUE)[seq_len(k)])
+}
 
 #' Ratios quotidiens (fenêtre glissante de 7 jours) après chaque reprise
 milestone_daily <- function(metrics, absences, cfg = CONFIG) {
@@ -60,6 +75,9 @@ milestone_daily <- function(metrics, absences, cfg = CONFIG) {
     if (gps_ok_b && cfg$return_vmax_ref == "top3") {
       v <- sort(b_gps$gps_vmax[!is.na(b_gps$gps_vmax)], decreasing = TRUE)
       if (length(v) >= 3) vmax_b <- mean(v[1:3])
+    } else if (gps_ok_b && cfg$return_vmax_ref == "best_half") {
+      v <- b_gps$gps_vmax[!is.na(b_gps$gps_vmax)]
+      if (length(v) >= cfg$return_vmax_min_sessions) vmax_b <- vmax_best_half(v, cfg)
     } else if (gps_ok_b) {
       wk <- vapply(seq_len(base_n %/% 7), function(j) {
         d0 <- a$absence_start - base_n + 7 * (j - 1)
@@ -86,7 +104,9 @@ milestone_daily <- function(metrics, absences, cfg = CONFIG) {
              srpe   = safe_div(sum(w$load), srpe_b),
              hi     = if (gps_ok_w) safe_div(mean(w_gps$gps_hi_m, na.rm = TRUE) * w_active, hi_b) else NA_real_,
              sprint = if (gps_ok_w) safe_div(mean(w_gps$gps_sprint_m, na.rm = TRUE) * w_active, sp_b) else NA_real_,
-             vmax   = if (length(vm) >= cfg$return_vmax_min_sessions) safe_div(max(vm), vmax_b) else NA_real_)
+             vmax   = if (length(vm) >= cfg$return_vmax_min_sessions)
+                        safe_div(if (cfg$return_vmax_ref == "best_half") vmax_best_half(vm, cfg) else max(vm), vmax_b)
+                      else NA_real_)
     })
     rows <- bind_rows(rows)
     if (nrow(rows) == 0) next
