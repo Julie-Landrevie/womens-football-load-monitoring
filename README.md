@@ -187,6 +187,42 @@ pour comparaison (`outputs/tables/seuils_*.csv`).
 
 ![Seuils masculins et féminins](docs/figures/seuils_couverture.png)
 
+### Titulaires et non-titulaires : qui rattrape la charge du match ? (exploratoire)
+
+Question : sur un cycle complet (jour de match et jours jusqu’au match suivant),
+une joueuse qui n’a pas débuté reçoit-elle la même charge que lorsqu’elle est
+titulaire ? SoccerMon ne donne ni les feuilles de match ni les minutes jouées,
+donc les rôles sont déduits du GPS (règle fixée avant de regarder les résultats) :
+
+- jour de match : au moins 8 joueuses d’une équipe à plus de 7 km ;
+- titulaire : l’une des 11 plus grandes distances de l’équipe ce jour-là ;
+  non-titulaire : moins de 5 km ; les cas intermédiaires sont écartés ;
+- comparaison **chez la même joueuse** (au moins 3 cycles dans chaque rôle) :
+  37 joueuses, 912 cycles (678 titulaire, 234 non-titulaire) ;
+- intervalles à 95 % par bootstrap sur les joueuses (2 000 tirages).
+
+| Charge du cycle (non-titulaire / titulaire) | Rapport | IC 95 % |
+|---|---|---|
+| Sprint | 0,50 | 0,34 – 0,78 |
+| Haute intensité | 0,63 | 0,53 – 0,76 |
+| Distance | 0,69 | 0,63 – 0,76 |
+| Décélérations hautes | 0,70 | 0,60 – 0,82 |
+| Accélérations hautes | 0,85 | 0,71 – 1,02 |
+
+- **Le manque n’est pas rattrapé** : sur les jours d’entraînement qui suivent le
+  match, une non-titulaire fait autant que lorsqu’elle a débuté (distance × 1,02 ;
+  sprint × 0,82, intervalle 0,42 – 1,64). Sur le cycle, elle termine avec la
+  moitié du sprint.
+- Les accélérations hautes sont les moins touchées, les sprints les plus touchés.
+
+Limites : rôles déduits du GPS (une remplaçante entrée tôt peut être classée
+titulaire, d’où l’exclusion des cas intermédiaires) ; deux équipes, une saison ;
+aucune information sur un travail complémentaire hors GPS.
+
+Script : `scripts/etude_non_titulaires.py` (sorties dans `outputs/tables/non_titulaires_ratios.csv`).
+
+![Titulaires et non-titulaires](docs/figures/non_titulaires.png)
+
 ## Ce que fait le pipeline
 
 | Étape | Contenu | Fichier |
