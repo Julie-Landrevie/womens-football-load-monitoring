@@ -1068,9 +1068,13 @@ function renderSrpeGps() {
   if (U) { const ord = U.indicator.map((_, i) => i).sort((a, b) => U.perte_r2_si_retire[b] - U.perte_r2_si_retire[a]);
     const second = U.perte_r2_si_retire[ord[1]] >= 0.002 ? ` et, loin derrière, « ${lab(U, U.indicator[ord[1]])} » (${nf(100 * U.perte_r2_si_retire[ord[1]], 1)} pt)` : "";
     h += `<p><strong>Indicateurs très corrélés entre eux.</strong> Retiré du modèle complet, l'indicateur « ${lab(U, U.indicator[ord[0]])} » fait perdre ${nf(100 * U.perte_r2_si_retire[ord[0]], 1)} pt de R²${second} ; les autres, presque rien : le classement un par un reflète surtout la corrélation avec la distance. Ne pas lire les coefficients du modèle complet.</p>`; }
-  const aic = S ? S.aic_fem_men : M("feminins", "aic") - M("masculins", "aic");
-  h += `<p><strong>Seuils féminins ou masculins.</strong> Les seuils féminins décrivent un peu mieux la sRPE (AIC ${nf(aic, 1)}, R² ${pc(M("feminins", "r2_marginal"))} contre ${pc(M("masculins", "r2_marginal"))} jour par jour), sans gain pratique : erreur de prédiction pour une joueuse inconnue ${nf(M("feminins", "cv_player_rmse"), 0)} contre ${nf(M("masculins", "cv_player_rmse"), 0)} UA`
-    + (G.players_better_women ? `, mieux prédite avec les seuils féminins pour ${G.players_better_women[0]} joueuses sur ${G.players_better_women[1]}` : "") + `.</p>`;
+  const sgn = (x) => nf(x, 1).replace("-", "−");
+  const aicDay = M("feminins", "aic") - M("masculins", "aic");
+  const rf = M("feminins", "r2_marginal"), rm = M("masculins", "r2_marginal");
+  const r2txt = Math.abs(rf - rm) < 0.0005 ? `R² identique jour par jour (${nf(100 * rf, 1)} %)` : `R² ${nf(100 * rf, 1)} % contre ${nf(100 * rm, 1)} % jour par jour`;
+  h += `<p><strong>Seuils féminins ou masculins.</strong> Les seuils féminins décrivent un peu mieux la sRPE au sens statistique (écart d'AIC ${sgn(aicDay)} jour par jour` + (S ? `, ${sgn(S.aic_fem_men)} séance par séance` : "")
+    + ` ; un écart négatif favorise les seuils féminins), mais sans gain pratique : ${r2txt}, erreur de prédiction pour une joueuse inconnue ${nf(M("feminins", "cv_player_rmse"), 1)} contre ${nf(M("masculins", "cv_player_rmse"), 1)} UA`
+    + (G.players_better_women ? ` ; ${G.players_better_women[0]} joueuses sur ${G.players_better_women[1]} sont mieux prédites avec les seuils féminins` : "") + `.</p>`;
   if (S) h += `<p><strong>Séance par séance plutôt que jour par jour.</strong> La sRPE de SoccerMon est saisie par séance mais additionnée sur la journée : un jour avec une séance sans GPS (musculation, deuxième séance) brouille le lien. En ne gardant que les jours à une seule séance déclarée et une seule séance GPS, la part expliquée passe de ${pc(M("feminins", "r2_marginal"))} à <strong>${pc(S.r2.feminins)}</strong> (${pc(S.r2_cond.feminins)} avec l'effet joueuse ; mémoire de l'UiT : 66 %).</p>`;
   h += `<p class="muted">Lecture descriptive, deux équipes de Toppserien. Les jours de match combinent les matchs notés par les joueuses (au moins 3 le même jour) et une estimation (médiane d'équipe de la distance totale) ; les notes de match sont incomplètes. L'heure de saisie de la RPE n'est pas disponible. Gardiennes probables écartées.</p>`;
   $("#sg-text").innerHTML = h;
