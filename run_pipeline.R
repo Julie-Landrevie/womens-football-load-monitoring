@@ -210,6 +210,7 @@ saveRDS(list(daily_long = daily_long, injuries = injuries, metrics = metrics,
              exposure = exposure, returns = returns, as_month = as_month,
              thresholds = thresholds, gps_labels = GPS_LABELS,
              opportunity = if (is.null(opportunity)) NULL else opportunity[c("stability", "ranks", "returns_summary", "stats")],
+             srpe_gps = if (is.null(srpe_gps)) NULL else srpe_gps[c("models", "single", "unique", "context", "seance_unique", "per_player", "stats")],
              config = CONFIG, data_dir = CONFIG$data_dir),
         file.path(CONFIG$output_dir, "pipeline.rds"))
 

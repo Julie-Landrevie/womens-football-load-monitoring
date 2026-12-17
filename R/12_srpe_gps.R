@@ -273,7 +273,9 @@ compute_srpe_gps <- function(metrics, gps_daily, cfg = CONFIG) {
          r2_cond = sapply(fs, function(m) sg_r2(m)[["r2_conditional"]]),
          aic_fem_men = stats::AIC(fs$feminins) - stats::AIC(fs$masculins),
          single = sg_single(s1),
-         unique = sg_unique(s1, "feminins"))
+         unique = sg_unique(s1, "feminins"),
+         # valeurs brutes (non centrées) pour le nuage du tableau de bord
+         pts = d0[one, ] |> select(player, srpe, total_km, duration_min, match))
   } else NULL
   r2_single_session <- if ("n_files" %in% names(d0)) {
     s1 <- d[d0$n_files == 1, ]

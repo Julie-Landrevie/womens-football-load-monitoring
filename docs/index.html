@@ -384,6 +384,16 @@ footer { max-width: 1240px; margin: 0 auto; padding: 0 20px 30px; color: var(--i
       </div>
       <div class="prose" id="opp-text"></div>
     </div>
+    <div id="sg-block" hidden>
+      <h2>Charge perçue et GPS : ce que la sRPE retient d'une séance</h2>
+      <p class="hint" id="sg-hint"></p>
+      <div class="kpis" id="sg-kpis" style="margin-bottom:14px"></div>
+      <div class="two-col">
+        <div class="panel"><p class="chart-title">Ce que chaque indicateur ajoute à la durée</p><p class="chart-sub" id="sg-single-sub">Gain de R² marginal, modèle mixte avec effet joueuse</p><div id="r-sg-single" class="chart"></div></div>
+        <div class="panel"><p class="chart-title">sRPE et distance totale</p><p class="chart-sub" id="sg-pts-sub">Une séance déclarée et une séance GPS le même jour</p><div id="r-sg-pts" class="chart"></div></div>
+      </div>
+      <div class="prose" id="sg-text"></div>
+    </div>
     <div id="expo-block" hidden>
       <h2>Même ACWR, exposition différente</h2>
       <div class="prose" id="expo-text"></div>
@@ -1004,6 +1014,67 @@ function renderOpportunity() {
   h += `<p class="muted">${O.stats.goalkeepers_excluded} gardiennes probables écartées (vitesse max médiane sous 20 km/h). Le ratio à la médiane de l'équipe est instable jour par jour (médiane de l'équipe nulle ${pct(O.stats.sprint_days_team_median_zero)} des jours pour le sprint) : le percentile est retenu. SoccerMon ne permet pas le volet compétitif (temps de jeu, adversaires), ni de distinguer match et entraînement.</p>`;
   $("#opp-text").innerHTML = h;
 }
+function renderSrpeGps() {
+  const G = D.srpe_gps;
+  $("#sg-block").hidden = !(G && G.models);
+  if (!G || !G.models) return;
+  const M = (k, col) => { const i = G.models.model.indexOf(k); return i < 0 ? null : G.models[col][i]; };
+  const S = G.seance;
+  const pc = (x) => x == null ? "–" : nf(100 * x, 0) + " %";
+  $("#sg-hint").textContent = "Question : quelle part de la charge perçue (sRPE) le GPS explique-t-il, et avec quels indicateurs ? Modèle mixte (effet joueuse) sur les variables centrées-réduites : durée, jour de match, puis indicateurs GPS. "
+    + "Jours gardés : RPE implicite (sRPE ÷ durée GPS) entre 1 et 10, soit " + pc(G.share_coherent) + " des jours avec sRPE et GPS. "
+    + (S ? "L'appariement séance par séance (une séance déclarée et une séance GPS le même jour) suit la méthode du mémoire de l'UiT sur SoccerMon." : "");
+  const k = [];
+  if (S) k.push(kpi(pc(S.r2.feminins), "expliqué par le GPS", "séance par séance, " + nf(S.n_days) + " séances, " + S.n_players + " joueuses"));
+  if (S) k.push(kpi(pc(S.r2_cond.feminins), "avec l'effet joueuse", "chaque joueuse a sa propre échelle"));
+  k.push(kpi(pc(M("feminins", "r2_marginal")), "jour par jour", nf(G.days) + " jours, " + G.players + " joueuses"));
+  if (G.r2_duration_only != null) k.push(kpi(pc(G.r2_duration_only), "la durée seule", "jour par jour"));
+  $("#sg-kpis").innerHTML = k.join("");
+  // indicateurs un par un (séance par séance si disponible)
+  const T = (S && S.single) || G.single;
+  $("#sg-single-sub").textContent = "Gain de R² marginal à durée égale, " + (S && S.single ? "séance par séance" : "jour par jour") + " ; en gris, seuils masculins";
+  if (T) {
+    const n = T.indicator.length, ord = [...Array(n).keys()].reverse();
+    const top = T.gain_r2_marginal.indexOf(Math.max(...T.gain_r2_marginal));
+    const men = (i) => /men/.test(T.indicator[i]);
+    plot("r-sg-single", [{ type: "bar", orientation: "h", y: ord.map((i) => T.label[i]), x: ord.map((i) => Math.max(0, T.gain_r2_marginal[i])),
+      marker: { color: ord.map((i) => i === top ? css("--s-orange") : men(i) ? "rgba(138,133,128,0.45)" : css("--s-blue")) },
+      text: ord.map((i) => "+" + nf(Math.max(0, 100 * T.gain_r2_marginal[i]), 1) + " pt"), textposition: "outside", cliponaxis: false,
+      hovertemplate: "%{y} : %{text}<extra></extra>" }],
+      baseLayout({ height: Math.max(260, 26 * n + 50), margin: { l: 190, r: 60, t: 8, b: 36 },
+        xaxis: { gridcolor: css("--line"), zeroline: false, tickformat: ".0%" }, yaxis: { automargin: true } }));
+  }
+  // nuage sRPE / distance
+  const P = S && S.pts;
+  const ptsPanel = $("#r-sg-pts").closest(".panel");
+  ptsPanel.hidden = !P;
+  if (P) {
+    const idx = (m) => P.km.map((_, i) => i).filter((i) => P.match[i] === m);
+    const tr = (m, name, color, op) => { const ix = idx(m); return { type: "scatter", mode: "markers", name, x: ix.map((i) => P.km[i]), y: ix.map((i) => P.srpe[i]),
+      marker: { color, size: 5, opacity: op }, hovertemplate: name + " · %{x:.1f} km, %{y:,.0f} UA<extra></extra>" }; };
+    plot("r-sg-pts", [tr(0, "Entraînement", css("--s-blue"), 0.25), tr(1, "Match", css("--s-orange"), 0.55)],
+      baseLayout({ height: 300, hovermode: "closest", showlegend: true, legend: { orientation: "h", y: 1.12, x: 0 },
+        xaxis: { title: { text: "Distance totale (km)" }, gridcolor: css("--line"), zeroline: false },
+        yaxis: { title: { text: "sRPE (UA)" }, gridcolor: css("--line"), zeroline: false } }));
+  }
+  // texte
+  const U = (S && S.unique) || G.unique;
+  const gain = (t, key) => { const i = t.indicator.indexOf(key); return i < 0 ? 0 : t.gain_r2_marginal[i]; };
+  const lab = (t, key) => { const i = t ? t.indicator.indexOf(key) : -1; const l = i < 0 ? key : t.label[i]; return l.charAt(0).toLowerCase() + l.slice(1); };
+  let h = "";
+  if (T) h += `<p><strong>Le volume d'abord.</strong> À durée égale, l'indicateur qui ajoute le plus est « ${lab(T, T.indicator[0])} » (+${nf(100 * T.gain_r2_marginal[0], 1)} points de R²), devant « ${lab(T, T.indicator[1])} » et « ${lab(T, T.indicator[2])} ».`
+    + (gain(T, "n_dec_high_w") > gain(T, "n_acc_high_w") + 0.01 ? ` Les décélérations hautes apportent plus que les accélérations hautes (+${nf(100 * gain(T, "n_dec_high_w"), 1)} contre +${nf(100 * Math.max(0, gain(T, "n_acc_high_w")), 1)} pt).` : "")
+    + (gain(T, "sprint_w_m") < 0.01 ? " Le sprint n'ajoute presque rien." : "") + `</p>`;
+  if (U) { const ord = U.indicator.map((_, i) => i).sort((a, b) => U.perte_r2_si_retire[b] - U.perte_r2_si_retire[a]);
+    const second = U.perte_r2_si_retire[ord[1]] >= 0.002 ? ` et, loin derrière, « ${lab(U, U.indicator[ord[1]])} » (${nf(100 * U.perte_r2_si_retire[ord[1]], 1)} pt)` : "";
+    h += `<p><strong>Indicateurs très corrélés entre eux.</strong> Retiré du modèle complet, l'indicateur « ${lab(U, U.indicator[ord[0]])} » fait perdre ${nf(100 * U.perte_r2_si_retire[ord[0]], 1)} pt de R²${second} ; les autres, presque rien : le classement un par un reflète surtout la corrélation avec la distance. Ne pas lire les coefficients du modèle complet.</p>`; }
+  const aic = S ? S.aic_fem_men : M("feminins", "aic") - M("masculins", "aic");
+  h += `<p><strong>Seuils féminins ou masculins.</strong> Les seuils féminins décrivent un peu mieux la sRPE (AIC ${nf(aic, 1)}, R² ${pc(M("feminins", "r2_marginal"))} contre ${pc(M("masculins", "r2_marginal"))} jour par jour), sans gain pratique : erreur de prédiction pour une joueuse inconnue ${nf(M("feminins", "cv_player_rmse"), 0)} contre ${nf(M("masculins", "cv_player_rmse"), 0)} UA`
+    + (G.players_better_women ? `, mieux prédite avec les seuils féminins pour ${G.players_better_women[0]} joueuses sur ${G.players_better_women[1]}` : "") + `.</p>`;
+  if (S) h += `<p><strong>Séance par séance plutôt que jour par jour.</strong> La sRPE de SoccerMon est saisie par séance mais additionnée sur la journée : un jour avec une séance sans GPS (musculation, deuxième séance) brouille le lien. En ne gardant que les jours à une seule séance déclarée et une seule séance GPS, la part expliquée passe de ${pc(M("feminins", "r2_marginal"))} à <strong>${pc(S.r2.feminins)}</strong> (${pc(S.r2_cond.feminins)} avec l'effet joueuse ; mémoire de l'UiT : 66 %).</p>`;
+  h += `<p class="muted">Lecture descriptive, deux équipes de Toppserien. Les jours de match combinent les matchs notés par les joueuses (au moins 3 le même jour) et une estimation (médiane d'équipe de la distance totale) ; les notes de match sont incomplètes. L'heure de saisie de la RPE n'est pas disponible. Gardiennes probables écartées.</p>`;
+  $("#sg-text").innerHTML = h;
+}
 function renderExposure() {
   const E = D.exposure;
   $("#expo-block").hidden = !E;
@@ -1021,6 +1092,7 @@ function renderResearch() {
   renderReturns();
   renderMilestones();
   renderOpportunity();
+  renderSrpeGps();
   const pr = D.injury_profile;
   if (!pr) { $("#research-text").innerHTML = '<p class="empty">Aucune déclaration de blessure dans les données chargées.</p>'; return; }
   const band = (q1, q3, med, color, fmt) => [

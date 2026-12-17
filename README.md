@@ -236,6 +236,7 @@ Script : `scripts/etude_non_titulaires.py` (sorties dans `outputs/tables/non_tit
 | Retour au jeu | absences d'au moins 14 jours (individuelles ou collectives), référence des 28 jours précédents, courbes de reprise semaine par semaine (sRPE, haute intensité, vitesse max, profil A-S) | `R/07_return.R` |
 | Profil accélération-vitesse | accélération maximale par tranche de 0,2 m/s à partir du GPS brut, ajustement A0 / S0 (Morin et al., 2021) | `R/08_as_profile.R` (calculé par `run_gps.R`) |
 | Seuils masculins / féminins | couverture, stabilité du classement des joueuses et profils cachés selon les seuils | `R/09_thresholds.R` |
+| Charge perçue et GPS | part de la sRPE expliquée par le GPS (modèle mixte avec effet joueuse), jour par jour et séance par séance, indicateur par indicateur, contribution propre, seuils féminins contre masculins ; bloc « Charge perçue et GPS » de l'onglet Recherche du tableau de bord | `R/12_srpe_gps.R` |
 | Charge externe (GPS) | lecture des ~10 000 fichiers GPS (un par joueuse et par jour), distance totale, bandes de vitesse SoccerMon, féminines et masculines, vitesse max maintenue 1 s, explosivité (temps jusqu'à 19 km/h), vitesse max, accélérations et décélérations > 2 m/s² | `R/06_gps.R`, `run_gps.R` |
 
 Tous les seuils (fenêtres, zone d'ACWR, monotonie, seuil wellness, couverture

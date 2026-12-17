@@ -137,7 +137,8 @@ export_dashboard <- function(res, out_dir = "docs") {
     exposure = res$exposure,
     returns = export_returns(res$returns),
     thresholds = export_thresholds(res$thresholds),
-    opportunity = export_opportunity(res$opportunity)
+    opportunity = export_opportunity(res$opportunity),
+    srpe_gps = export_srpe_gps(res$srpe_gps)
   )
 
   js <- paste0("// Généré par run_pipeline.R — ne pas modifier à la main\nwindow.DASHBOARD_DATA = ",
@@ -198,4 +199,35 @@ export_thresholds <- function(th) {
        ranks = if (is.null(th$ranks)) NULL else th$ranks |> filter(key %in% c("acc_high", "sprint_dist")) |>
          transmute(key, label, pct_men = round(pct_men, 1), pct_women = round(pct_women, 1)),
        stats = th$stats)
+}
+
+#' Charge perçue et GPS (module C) : modèles, indicateurs un par un, contribution
+#' propre, séance par séance et nuage sRPE / distance (une séance déclarée, une séance GPS)
+export_srpe_gps <- function(sg) {
+  if (is.null(sg) || is.null(sg$models)) return(NULL)
+  rnd <- function(x, k = 3) round(x, k)
+  tab <- function(x) if (is.null(x)) NULL else x |> select(any_of(c("indicator", "label", "gain_r2_marginal", "r_intra_joueuse",
+                                                                   "perte_r2_si_retire"))) |>
+    mutate(across(where(is.numeric), rnd))
+  su <- sg$seance_unique
+  pp <- sg$per_player
+  list(
+    days = sg$models$n_days[1], players = sg$models$n_players[1],
+    models = sg$models |> select(model, r2_marginal, r2_conditional, aic, cv_player_rmse) |>
+      mutate(across(where(is.numeric), ~ round(.x, 3))),
+    single = tab(sg$single),
+    unique = tab(sg$unique |> filter(seuils == "feminins")),
+    context = if (is.null(sg$context)) NULL else sg$context |> filter(model == "feminins") |>
+      transmute(contexte, n_days, r2_marginal = rnd(r2_marginal)),
+    players_better_women = if (is.null(pp)) NULL else c(sum(pp$rmse_f < pp$rmse_m), nrow(pp)),
+    share_coherent = sg$stats$share_coherent,
+    r2_duration_only = sg$stats$r2_duration_only,
+    seance = if (is.null(su)) NULL else list(
+      n_days = su$n_days, n_players = su$n_players,
+      r2 = as.list(round(su$r2, 3)), r2_cond = as.list(round(su$r2_cond, 3)),
+      aic_fem_men = round(su$aic_fem_men, 1),
+      single = tab(su$single), unique = tab(su$unique),
+      pts = if (is.null(su$pts)) NULL else list(km = I(round(su$pts$total_km, 2)), srpe = I(round(su$pts$srpe)),
+                                                 match = I(as.integer(su$pts$match))))
+  )
 }
