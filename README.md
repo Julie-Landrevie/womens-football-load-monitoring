@@ -10,6 +10,14 @@ poser une question de recherche appliquée.**
 
 **[Ouvrir le tableau de bord interactif](https://julie-landrevie.github.io/womens-football-load-monitoring/)** : vue équipe, suivi individuel, qualité des données et piste de recherche, avec filtres par équipe et par période.
 
+La page s'ouvre sur un **point du jour** : combien de joueuses sont à voir, et quatre
+questions que se pose un staff (qui monte trop vite, qui revient d'absence, qui est
+sous-chargée, qui se sent moins bien que d'habitude). Le détail de l'équipe vient
+ensuite, la méthode en dernier. On peut choisir n'importe quel jour des deux saisons ;
+les valeurs sont celles que le staff aurait eues ce jour-là. Les flèches comparent à
+7 jours plus tôt et n'apparaissent que pour un changement fort (le tiers le plus élevé
+des variations observées).
+
 ![Suivi de charge d'une joueuse](docs/figures/suivi_joueuse.png)
 
 ## Résultats sur SoccerMon (50 joueuses, 2 équipes, 2020–2021)
