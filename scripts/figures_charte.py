@@ -57,8 +57,9 @@ ax.set_ylim(0, s["load"].quantile(0.995) * 1.05)
 ax.set_xticklabels([])
 style_axes(ax)
 ax.set_ylabel("AU", fontproperties=F["body"], fontsize=13, color=C["ink2"])
-label(ax, s.index[-1], s["acute"].iloc[-60:].max() * 1.25, "acute, 7 days", ha="right", fontsize=13)
-label(ax, s.index[-1], s["chronic"].iloc[-1] * 0.55, "chronic, 28 days", ha="right", fontsize=13)
+for x, col, t in [(0.10, C["compare"], "load of the day"), (0.32, C["teal"], "acute, 7 days"), (0.52, C["ink"], "chronic, 28 days")]:
+    fig.text(x, 0.718, "●", fontsize=11, color=col, va="center")
+    fig.text(x + 0.018, 0.718, t, fontproperties=F["bold"], fontsize=13, color=C["ink"], va="center")
 ax2 = fig.add_axes([0.10, 0.17, 0.82, 0.25]); style_axes(ax2)
 ax2.axhspan(T["acwr_low"], T["acwr_high"], color=C["grid"], alpha=0.7, zorder=0, lw=0)
 ax2.plot(s.index, s["acwr"], color=C["teal"], lw=2, zorder=3)
@@ -249,7 +250,9 @@ for i, (k, tit, unit) in enumerate([("sprint_dist", "Sprint distance", "m"), ("a
         ax.step(e["x"], e["share"] * 100, where="post", color=col, lw=3.5)
         lab = e["set"].iloc[0].replace("Seuil féminin", "women’s").replace("Seuil masculin", "men’s").replace("2,7", "2.7")
         y0 = e["share"].iloc[0] * 100
-        label(ax, e["x"].max() * 0.04, y0 + (3 if st_ == "féminin" else -4), f"{lab}: {num(y0, 0, pct=True)}", fontsize=12, va="bottom" if st_ == "féminin" else "top")
+        ypos = 90 if st_ == "féminin" else 82
+        ax.plot([e["x"].max() * 0.10], [ypos], "o", ms=8, color=col)
+        label(ax, e["x"].max() * 0.15, ypos, f"{lab}: {num(y0, 0, pct=True)}", fontsize=13, va="center")
     ax.set_ylim(0, 100); ax.set_xlim(0, d["x"].max())
     ax.set_yticks([0, 25, 50, 75, 100]); ax.set_yticklabels(["0%", "25%", "50%", "75%", "100%"])
     ax.set_title(tit, fontproperties=F["bold"], fontsize=15, color=C["ink"], loc="left", pad=12)

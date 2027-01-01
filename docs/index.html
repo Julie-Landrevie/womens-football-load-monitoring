@@ -714,6 +714,42 @@ function card(title, list, why, val, none, alert) {
 }
 
 /* ---------- team view ---------- */
+// player labels: each one is placed where it covers no dot, no other label and no corner note; a thin line links it to its dot when it has to move away
+function placeLabels(el, pts, corners) {
+  const L = el._fullLayout; if (!L || !L.xaxis || !L._size) return;
+  const W = L._size.w, H = L._size.h, R = 7, LH = 15;
+  const cx = document.createElement("canvas").getContext("2d"); cx.font = "12px Lato, sans-serif";
+  const dots = pts.map((p) => ({ x: L.xaxis.d2p(p.base), y: L.yaxis.d2p(p.acwr) }));
+  const box = (x, y, w, h) => ({ l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2 });
+  const over = (a, b) => Math.max(0, Math.min(a.r, b.r) - Math.max(a.l, b.l)) * Math.max(0, Math.min(a.b, b.b) - Math.max(a.t, b.t));
+  const dotBox = dots.map((d) => box(d.x, d.y, 2 * R, 2 * R));
+  const taken = corners.map((c) => { const w = cx.measureText(c.text).width + 10, x = L.xaxis.d2p(c.x), y = L.yaxis.d2p(c.y);
+    return box(x + (c.xanchor === "left" ? w / 2 : -w / 2), y + (c.yanchor === "top" ? 11 : -11), w, 22); });
+  // does the link from a dot to its label cross a box?
+  const crosses = (a, b, k) => { for (let i = 1; i < 12; i++) { const x = a.x + (b.x - a.x) * i / 12, y = a.y + (b.y - a.y) * i / 12; if (x > k.l && x < k.r && y > k.t && y < k.b) return true; } return false; };
+  const crowd = dots.map((d) => dots.reduce((n, e) => n + (Math.hypot(d.x - e.x, d.y - e.y) < 45 ? 1 : 0), 0));
+  const out = [], links = [];
+  pts.map((p, i) => i).sort((a, b) => crowd[a] - crowd[b] || dots[a].y - dots[b].y).forEach((i) => {
+    const d = dots[i], w = cx.measureText(pts[i].id).width + 6; let best = null;
+    for (let dist = 0; dist <= 120 && !(best && best.cost < 1); dist += 8) for (let k = 0; k < 24; k++) {
+      const an = -Math.PI / 2 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * Math.PI / 12;
+      const x = d.x + Math.cos(an) * (R + w / 2 + dist), y = d.y + Math.sin(an) * (R + LH / 2 + 1 + dist), b = box(x, y, w, LH);
+      if (b.l < 0 || b.r > W || b.t < 0 || b.b > H) continue;
+      let cost = dist / 1000 + k / 10000;
+      dotBox.forEach((q) => { cost += over(b, q) * 3; }); taken.forEach((q) => { cost += over(b, q) * 3; });
+      links.forEach((q) => { if (crosses(q.a, q.b, b)) cost += 40; });
+      [BASE_LOW, BASE_HIGH].forEach((v) => { const q = L.xaxis.d2p(v); if (q > b.l && q < b.r) cost += 0.5; });
+      if (dist > 8) { taken.forEach((q) => { if (crosses(d, { x, y }, q)) cost += 40; }); dotBox.forEach((q, j) => { if (j !== i && crosses(d, { x, y }, q)) cost += 15; }); }
+      if (!best || cost < best.cost) best = { cost, x, y, b, dist };
+    }
+    if (!best) return;
+    taken.push(best.b); if (best.dist > 8) links.push({ a: d, b: best });
+    out.push({ x: pts[i].base, y: pts[i].acwr, text: pts[i].id, showarrow: true, arrowhead: 0, arrowwidth: 1, standoff: 5,
+      arrowcolor: best.dist > 8 ? css("--ink-3") : "rgba(0,0,0,0)", ax: best.x - d.x, ay: best.y - d.y, xanchor: "center", yanchor: "middle",
+      borderpad: 0, captureevents: true, font: { family: "Lato", size: 12, color: css("--ink-2") } });
+  });
+  Plotly.relayout(el, { annotations: corners.concat(out) });
+}
 function renderTeam() {
   const day = state.day;
   const rows = squad(day).map((p) => Object.assign(dayState(p.id, day), { alerts: episodes(p.id).alerts, alertDays: episodes(p.id).alertDays }));
@@ -792,23 +828,25 @@ function renderTeam() {
   const qd = here.filter((r) => r.acwr != null && r.base != null);
   const xMax = Math.max(1.6, ...qd.map((r) => r.base)) + 0.1, yMax = Math.max(2, ...qd.map((r) => r.acwr)) + 0.15;
   const corner = (x, y, t, xa, ya) => ({ x, y, text: t, showarrow: false, xanchor: xa, yanchor: ya, font: { size: 12, color: css("--ink-3") } });
+  const corners = [corner(0.02, yMax, "Return from a low base", "left", "top"), corner(xMax - 0.02, yMax, "Rise on a high base", "right", "top"),
+      corner(0.02, 0.02, "Lasting under-exposure", "left", "bottom"), corner(xMax - 0.02, 0.02, "Drop from a high base", "right", "bottom")];
+  const narrow = document.getElementById("team-quad").clientWidth < 600;
   plot("team-quad", [{
-    type: "scatter", mode: "markers+text", x: qd.map((r) => r.base), y: qd.map((r) => r.acwr), text: qd.map((r) => r.id),
-    textposition: "top center", textfont: { family: "Lato", size: 12, color: css("--ink-2") },
+    type: "scatter", mode: "markers", x: qd.map((r) => r.base), y: qd.map((r) => r.acwr), text: qd.map((r) => r.id),
     customdata: qd.map((r) => [nf(r.acute), nf(r.chronic), readRatio(r.acwr, r.base)]),
     marker: { size: 10, color: qd.map((r) => (r.flags & 3) ? css("--alert") : css("--s-blue")), line: { color: css("--surface"), width: 1.5 } },
     hovertemplate: "<b>%{text}</b><br>ACWR %{y:.2f} · base %{x:.0%} of her normal<br>Acute %{customdata[0]} AU/day · chronic %{customdata[1]} AU/day<br>%{customdata[2]}<extra></extra>"
-  }], baseLayout({ height: 380, hovermode: "closest",
+  }], baseLayout({ height: narrow ? 480 : 420, hovermode: "closest",
     shapes: [
       { type: "rect", xref: "paper", x0: 0, x1: 1, y0: T.acwr_low, y1: T.acwr_high, fillcolor: css("--zone"), line: { width: 0 }, layer: "below" },
       { type: "line", x0: BASE_LOW, x1: BASE_LOW, yref: "paper", y0: 0, y1: 1, line: { color: css("--ink-3"), width: 1, dash: "dot" } },
       { type: "line", x0: BASE_HIGH, x1: BASE_HIGH, yref: "paper", y0: 0, y1: 1, line: { color: css("--ink-3"), width: 1, dash: "dot" } }],
-    annotations: [corner(0.02, yMax, "Return from a low base", "left", "top"), corner(xMax - 0.02, yMax, "Rise on a high base", "right", "top"),
-      corner(0.02, 0.02, "Lasting under-exposure", "left", "bottom"), corner(xMax - 0.02, 0.02, "Drop from a high base", "right", "bottom")],
+    annotations: corners,
     xaxis: { title: { text: "Chronic load / player's normal" }, tickformat: ".0%", range: [0, xMax], gridcolor: css("--line"), zeroline: false },
     yaxis: { title: { text: "ACWR (sRPE)" }, range: [0, yMax], gridcolor: css("--line"), zeroline: false } }));
   const tq = document.getElementById("team-quad");
-  if (window.Plotly && tq.on && !tq._click) { tq._click = true; tq.on("plotly_click", (ev) => { const p = ev.points && ev.points[0]; if (p) openPlayer(p.text); }); }
+  if (window.Plotly) placeLabels(tq, qd, corners);
+  if (window.Plotly && tq.on && !tq._click) { tq._click = true; tq.on("plotly_click", (ev) => { const p = ev.points && ev.points[0]; if (p) openPlayer(p.text); }); tq.on("plotly_clickannotation", (ev) => { if (byId[ev.annotation.text]) openPlayer(ev.annotation.text); }); }
 
   // heatmap
   const blues = [[0, css("--seq-0")], [0.25, css("--seq-1")], [0.5, css("--seq-2")], [0.75, css("--seq-3")], [1, css("--seq-4")]];
@@ -1331,6 +1369,7 @@ $("#f-period").addEventListener("change", (e) => {
 ["#f-from", "#f-to"].forEach((s) => $(s).addEventListener("change", () => {
   if ($("#f-from").value && $("#f-to").value && $("#f-from").value <= $("#f-to").value) { state.from = $("#f-from").value; state.to = $("#f-to").value; render(); }
 }));
+let resizing; window.addEventListener("resize", () => { clearTimeout(resizing); resizing = setTimeout(() => { if (state.view === "team") renderTeam(); }, 200); });
 document.querySelectorAll(".tab").forEach((t) => t.addEventListener("click", () => show(t.dataset.view)));
 $("#state-table").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-sort]");
