@@ -1,368 +1,333 @@
-# Monitoring de la charge en football féminin d'élite
+# Load monitoring in elite women's football
 
-Pipeline R de **suivi de la charge interne et de l'état de forme** de joueuses, construit
-sur le jeu de données ouvert [SoccerMon](https://www.nature.com/articles/s41597-024-03386-x)
-(deux équipes féminines de première division norvégienne, saisons 2020–2021).
+An R pipeline that **monitors players' internal load and wellness**, built on the open dataset
+[SoccerMon](https://www.nature.com/articles/s41597-024-03386-x)
+(two Norwegian top-division women's teams, 2020–2021 seasons).
 
-L'objectif est de reproduire le travail quotidien d'un sport scientist :
-**vérifier la donnée → calculer les indicateurs → les rendre lisibles pour le staff →
-poser une question de recherche appliquée.**
+The aim is to reproduce a sport scientist's daily work:
+**check the data → compute the indicators → make them readable for the staff →
+ask an applied research question.**
 
-**[Ouvrir le tableau de bord interactif](https://julie-landrevie.github.io/womens-football-load-monitoring/)** : vue équipe, suivi individuel, qualité des données et piste de recherche, avec filtres par équipe et par période.
+**[Open the interactive dashboard](https://julie-landrevie.github.io/womens-football-load-monitoring/)**: team view, individual monitoring, data quality and research lead, with filters by team and period. Also available [in French](https://julie-landrevie.github.io/womens-football-load-monitoring/fr.html).
 
-La page s'ouvre sur un **point du jour** : combien de joueuses sont à voir, et quatre
-questions que se pose un staff (qui monte trop vite, qui revient d'absence, qui est
-sous-chargée, qui se sent moins bien que d'habitude). Le détail de l'équipe vient
-ensuite, la méthode en dernier. On peut choisir n'importe quel jour des deux saisons ;
-les valeurs sont celles que le staff aurait eues ce jour-là. Les flèches comparent à
-7 jours plus tôt et n'apparaissent que pour un changement fort (le tiers le plus élevé
-des variations observées).
+The page opens on **today's summary**: how many players to see, and four questions a staff
+asks (who is rising too fast, who is back from an absence, who is underloaded, who feels
+worse than usual). The team detail comes next, the method last. Any day of the two seasons
+can be chosen; the values are those the staff would have had that day. Arrows compare with
+7 days earlier and only appear for a strong change (the top third of the changes observed).
 
-![Suivi de charge d'une joueuse](docs/figures/suivi_joueuse.png)
+![Load monitoring of one player](docs/figures/suivi_joueuse.png)
 
-## Résultats sur SoccerMon (50 joueuses, 2 équipes, 2020–2021)
+## Results on SoccerMon (50 players, 2 teams, 2020–2021)
 
-**1. Une limite du jeu de données repérée avant toute interprétation.**
-Dans SoccerMon, un jour sans déclaration de charge vaut 0 : la charge n'est jamais
-« manquante », et un repos est indiscernable d'un questionnaire non rempli. Le
-pipeline restreint donc chaque joueuse à sa période active et ne déclenche une
-alerte que si au moins 70 % des 28 derniers jours sont documentés (charge > 0 ou
-wellness rempli). Sur la période active, la part médiane de jours avec une charge
-> 0 est de 42 %, et la complétude médiane du wellness de 48 %.
+**1. A limit of the dataset identified before any interpretation.**
+In SoccerMon, a day with no reported load is worth 0: load is never "missing", and rest
+cannot be told apart from a questionnaire left unfilled. The pipeline therefore restricts
+each player to her active period and only triggers an alert if at least 70% of the last
+28 days are documented (load > 0 or wellness filled in). Over the active period, the median
+share of days with a load > 0 is 42%, and the median wellness completeness 48%.
 
-**2. Des indicateurs validés.**
-L'ACWR recalculé reproduit celui fourni dans SoccerMon (corrélation 1,00 ; 98 % des
-21 490 jours-joueuses à moins de 0,1 d'écart). La méthode d'origine (moyennes
-glissantes 7 j / 28 j, jours sans déclaration à 0) est ainsi confirmée.
+**2. Validated indicators.**
+The recomputed ACWR matches the one provided in SoccerMon (correlation 1.00; 98% of the
+21,490 player-days within 0.1). This confirms the original method (7-day / 28-day rolling
+averages, unreported days counted as 0).
 
-**3. Des alertes qu'un staff peut réellement traiter.**
-Appliqués tels quels, les seuils classiques déclenchaient une alerte sur près d'un
-jour sur cinq, soit une centaine de jours par joueuse sur deux saisons : à ce
-niveau, un staff ne lit plus les alertes (« fatigue d'alerte »). Trois règles,
-ajoutées l'une après l'autre, les ramènent à des signaux individuels :
+**3. Alerts a staff can actually handle.**
+Applied as they are, the usual thresholds triggered an alert on almost one day in five,
+about a hundred days per player over two seasons: at that level, a staff stops reading the
+alerts ("alert fatigue"). Three rules, added one after the other, bring them back to
+individual signals:
 
-1. **Contexte équipe.** Lors d'une coupure ou d'une reprise planifiée, toute
-   l'équipe sort de la zone d'ACWR en même temps. Une joueuse n'est signalée que si
-   elle sort de la zone alors que la médiane de son équipe y reste, **avec un écart
-   d'au moins 0,2** à cette médiane. Cette seule règle fait passer la part de jours
-   en « sous-charge » de 19 % à 13 %.
-2. **Persistance.** Une alerte de charge (ACWR, monotonie) n'apparaît qu'au
-   **3ᵉ jour consécutif** hors zone : les oscillations d'un jour sont ignorées.
-3. **Épisodes.** Des jours d'alerte consécutifs forment **un seul épisode**. Le
-   tableau de bord affiche le nombre d'épisodes par joueuse, et le nombre de jours
-   concernés au survol.
+1. **Team context.** During a planned break or return, the whole team leaves the ACWR zone
+   at the same time. A player is only flagged if she leaves the zone while the median of her
+   team stays in it, **with a gap of at least 0.2** to that median. This rule alone takes the
+   share of "underload" days from 19% to 13%.
+2. **Persistence.** A load alert (ACWR, monotony) only appears on the **3rd consecutive day**
+   outside the zone: one-day swings are ignored.
+3. **Episodes.** Consecutive alert days form **a single episode**. The dashboard shows the
+   number of episodes per player, and the number of days involved on hover.
 
-Sur les données SoccerMon, la part de jours en « sous-charge » passe de 13 % à
-**3 % (équipe A) et 2 % (équipe B)**, la monotonie de 7 % à 3 % et de 3 % à 2 %,
-et les hausses rapides deviennent rares (< 1 %). Il reste en médiane **13 à 16
-épisodes d'alerte par joueuse et par an**, soit environ un toutes les trois à
-quatre semaines : un volume qu'un staff peut examiner un par un. Les paramètres
-sont réglables dans `R/00_config.R` (`team_margin`, `alert_persistence`).
+On the SoccerMon data, the share of "underload" days goes from 13% to
+**3% (team A) and 2% (team B)**, monotony from 7% to 3% and from 3% to 2%, and rapid rises
+become rare (< 1%). This leaves a median of **11 alert episodes per player per year in team A
+and 7 in team B**, about one every five to seven weeks: a volume a staff can review one by one. The parameters
+can be set in `R/00_config.R` (`team_margin`, `alert_persistence`).
 
-![Charge hebdomadaire par joueuse](docs/figures/charge_hebdo_equipe.png)
+![Weekly load by player](docs/figures/charge_hebdo_equipe.png)
 
-**4. Piste de recherche : que se passe-t-il avant une blessure déclarée ?**
-Sur 155 épisodes, l'ACWR médian augmente légèrement dans les 21 jours précédant
-la déclaration (≈ 0,95 → 1,07) tout en restant dans la zone de référence, et le
-wellness composite ne montre pas de baisse. **Dans ces données, le questionnaire
-wellness ne semble pas anticiper les plaintes déclarées.** Résultat descriptif,
-sans groupe témoin, sur des blessures auto-déclarées : il ne permet aucune
-conclusion causale (voir *Limites*).
+**4. Research lead: what happens before a reported injury?**
+Over 155 episodes, the median ACWR rises slightly in the 21 days before the report
+(≈ 0.95 → 1.07) while staying in the reference zone, and composite wellness shows no drop.
+**In these data, the wellness questionnaire does not seem to anticipate reported complaints.**
+This is a descriptive result, with no control group, on self-reported injuries: it allows no
+causal conclusion (see *Limits*).
 
-![Profil avant blessure](docs/figures/profil_pre_blessure.png)
+![Profile before an injury](docs/figures/profil_pre_blessure.png)
 
-**5. Charge externe : ce que la joueuse a fait, et comment elle l'a vécu.**
-Les 10 075 fichiers GPS (10 Hz, ~99 Go) ont été agrégés en 9 908 jours-joueuses
-(86 séances trop courtes écartées, aucun fichier illisible). Valeurs médianes par
-jour : ~4,8 km, ~95 m au-dessus de 19 km/h, 7 à 9 m de sprint au-dessus de 23 km/h (seuils féminins, cf. résultat 8),
-vitesse maximale maintenue 1 s ~22,8 km/h. La charge perçue (sRPE) et la distance sont
-**modérément corrélées (r = 0,52 et 0,46 selon l'équipe)** : à distance égale, une
-séance peut être vécue très différemment, ce qui justifie de suivre les deux. Le nuage
-de points fait aussi apparaître des bandes horizontales vers 10–15 km et 700–900 UA,
-qui correspondent vraisemblablement aux matchs (≈ 90 min × RPE 8–10).
+**5. External load: what the player did, and how she felt it.**
+The 10,075 GPS files (10 Hz, ~99 GB) were aggregated into 9,908 player-days
+(86 sessions left out as too short, no unreadable file). Median values per day: ~4.8 km,
+~95 m above 19 km/h, 7 to 9 m of sprint above 23 km/h (women's thresholds, see result 8),
+top speed held for 1 s ~22.8 km/h. Perceived load (sRPE) and distance are
+**moderately correlated (r = 0.52 and 0.46 depending on the team)**: for the same distance,
+a session can be felt very differently, which is why both are worth tracking. The scatter
+plot also shows horizontal bands around 10–15 km and 700–900 AU, which most likely
+correspond to matches (≈ 90 min × RPE 8–10).
 
-![Charge interne et charge externe](docs/figures/interne_externe.png)
+![Internal load and external load](docs/figures/interne_externe.png)
 
-**6. Même ACWR, exposition différente : le ratio lu avec les valeurs absolues.**
-Un ACWR de 0,78 dit seulement que la charge récente est 22 % sous la base
-chronique. Il ne dit pas à quel niveau d'exposition cela se produit. Le pipeline
-affiche donc, à côté de chaque ratio, la charge aiguë et chronique en valeur
-absolue (UA/jour, mètres/jour) et le **niveau de la base** : charge chronique
-rapportée à la normale de la joueuse (médiane de l'année précédente).
+**6. Same ACWR, different exposure: reading the ratio with absolute values.**
+An ACWR of 0.78 only says that recent load is 22% below the chronic base. It does not say at
+what level of exposure this happens. Next to each ratio, the pipeline therefore shows acute
+and chronic load in absolute values (AU/day, metres/day) and the **level of the base**:
+chronic load compared with the player's normal (median of the previous year).
 
-- Pour un ACWR sRPE autour de 0,8 (1 807 jours-joueuses entre 0,75 et 0,85), la
-  charge aiguë va de **189 à 379 UA par jour** (10ᵉ–90ᵉ percentiles) : le même
-  ratio recouvre des expositions qui varient du simple au double.
-- **71 %** des jours d'alerte « hausse rapide » partent d'une base basse (< 75 % de
-  la normale) : ce sont surtout des **reprises**, pas des surcharges. **74 %** des
-  jours d'alerte « sous-charge » surviennent sur une base déjà basse : une
-  **sous-exposition durable** plus qu'un creux passager. Chaque alerte porte
-  désormais ce contexte (`outputs/tables/points_attention.csv`, colonne `contexte`).
-- **ACWR de la charge externe** (haute intensité > 19 km/h, sprint > 23 km/h) : sur
-  5 071 jours-joueuses où les deux ratios sont interprétables (44 joueuses), l'ACWR
-  sRPE et l'ACWR de haute intensité sont faiblement corrélés (**r = 0,33**). Dans
-  **94 %** des jours où l'ACWR de haute intensité dépasse 1,5, l'ACWR sRPE reste
-  sous ce seuil : **la charge perçue seule ne voit pas ces pics de course à haute
-  intensité.**
+- For an sRPE ACWR around 0.8 (1,807 player-days between 0.75 and 0.85), acute load ranges
+  from **189 to 379 AU per day** (10th–90th percentiles): the same ratio covers exposures
+  that can double.
+- **71%** of "rapid rise" alert days start from a low base (< 75% of normal): these are
+  mostly **returns**, not overloads. **74%** of "underload" alert days occur on a base that
+  is already low: **lasting under-exposure** more than a passing dip. Each alert now carries
+  this context (`outputs/tables/points_attention.csv`, column `contexte`).
+- **ACWR of external load** (high intensity > 19 km/h, sprint > 23 km/h): over the
+  5,071 player-days where both ratios can be read (44 players), the sRPE ACWR and the
+  high-intensity ACWR are weakly correlated (**r = 0.33**). On **94%** of the days when the
+  high-intensity ACWR exceeds 1.5, the sRPE ACWR stays below that threshold: **perceived load
+  alone does not see these spikes of high-intensity running.**
 
-Dans le tableau de bord : tableau « Ratio et valeurs absolues » et choix de
-l'indicateur (sRPE, haute intensité, sprint) dans la vue joueuse, graphique ratio /
-niveau de base dans la vue équipe.
+In the dashboard: "Ratio and absolute values" table and choice of indicator (sRPE, high
+intensity, sprint) in the player view, ratio / base level chart in the team view.
 
-![Ratio et niveau de la base](docs/figures/ratio_et_base.png)
+![Ratio and level of the base](docs/figures/ratio_et_base.png)
 
-**7. Retour au jeu : comment une joueuse retrouve son niveau après une absence.**
-Une absence est une période d'au moins 14 jours sans charge déclarée ni GPS. Elle
-est *individuelle* si au moins la moitié de l'équipe s'entraîne pendant ce temps
-(blessure, maladie, sélection…), *collective* sinon (intersaison, coupure). Chaque
-semaine après la reprise est comparée aux 28 jours qui précèdent l'absence, la
-référence propre de la joueuse.
+**7. Return to play: how a player gets her level back after an absence.**
+An absence is a period of at least 14 days with neither reported load nor GPS. It is
+*individual* if at least half of the team trains during that time (injury, illness,
+international duty…), *collective* otherwise (off-season, break). Each week after the return
+is compared with the 28 days before the absence, the player's own reference.
 
-- **34 absences individuelles** (médiane 27 jours, dont 6 avec une blessure
-  déclarée) et 40 collectives. Après une absence individuelle, la charge perçue
-  reprend progressivement : **59 % de la référence la 1ʳᵉ semaine, 76 % la 2ᵉ,
-  retour au niveau d'avant la 3ᵉ** (médianes sur 26 reprises).
-- Après une coupure collective, c'est l'inverse : **148 % de la charge d'avant
-  la coupure dès la 1ʳᵉ semaine**, avec une vitesse maximale déjà à 100 %.
-- **Les alertes d'ACWR se taisent au moment où elles seraient le plus utiles.**
-  Dans les 4 semaines qui suivent une reprise individuelle, l'ACWR est masqué
-  **73 % des jours** (trop peu de jours documentés sur 28 jours), alors que le
-  ratio brut dépasse 1,5 sur 38 % des jours. Le suivi de reprise, comparé à la
-  référence d'avant l'absence, prend le relais.
-- **Point de méthode** : comparer le maximum d'une semaine au maximum des 4
-  semaines de référence crée un faux déficit (plus de séances = maximum plus
-  élevé). La référence de vitesse maximale est donc la médiane des maxima
-  hebdomadaires. Sans cette correction, la vitesse paraissait plafonner à ~94 %
-  après chaque coupure ; avec, elle est à ~100 % dès la 1ʳᵉ semaine.
-- **Profil accélération-vitesse mesuré en séance** (Morin et al., 2021) : à partir
-  des fichiers GPS bruts, accélération maximale atteinte par tranche de vitesse,
-  puis droite ajustée → A0 (accélération maximale théorique) et S0 (vitesse
-  maximale théorique), en gardant les deux accélérations les plus élevées par
-  tranche de 0,2 m/s comme dans la méthode d'origine. Méthode validée sur des
-  sprints simulés à profil connu (A0 et S0 retrouvés à 4 % près). Sur SoccerMon,
-  à interpréter avec prudence : une accélération dérivée d'un GPS à 10 Hz reste
-  bruitée, et les séances d'entraînement ne contiennent pas toujours d'effort maximal.
+- **34 individual absences** (median 27 days, 6 of them with a reported injury) and
+  40 collective ones. After an individual absence, perceived load comes back gradually:
+  **59% of the reference in week 1, 76% in week 2, previous level in week 3**
+  (medians over 26 returns).
+- After a collective break, it is the opposite: **148% of the pre-break load from week 1**,
+  with top speed already at 100%.
+- **ACWR alerts go silent just when they would be most useful.**
+  In the 4 weeks after an individual return, the ACWR is hidden on **73% of days** (too few
+  documented days over 28 days), while the raw ratio exceeds 1.5 on 38% of days.
+  Return-to-play monitoring, compared with the reference before the absence, takes over.
+- **A point of method**: comparing the maximum of one week with the maximum of the
+  4 reference weeks creates a false deficit (more sessions = higher maximum). The reference
+  for top speed is therefore the median of the weekly maxima. Without this correction, speed
+  seemed to level off at ~94% after each break; with it, it is at ~100% from week 1.
+- **Acceleration-speed profile measured in training** (Morin et al., 2021): from the raw GPS
+  files, maximum acceleration reached in each speed bin, then a fitted line → A0 (theoretical
+  maximum acceleration) and S0 (theoretical maximum speed), keeping the two highest
+  accelerations in each 0.2 m/s bin as in the original method. Method validated on simulated
+  sprints with a known profile (A0 and S0 recovered within 4%). On SoccerMon, to be read with
+  caution: an acceleration derived from a 10 Hz GPS stays noisy, and training sessions do not
+  always contain a maximal effort.
 
-Limites : SoccerMon ne donne ni la cause des absences ni de diagnostic (aucune
-rupture du LCA identifiable). Le GPS ne couvre qu'environ 60 % des séances :
-seules 5 reprises individuelles ont assez de GPS pour suivre la vitesse maximale,
-trop peu pour conclure sur ce point.
+Limits: SoccerMon gives neither the cause of the absences nor a diagnosis (no identifiable ACL
+injury). GPS covers only about 60% of sessions: only 5 individual returns have enough GPS data
+to follow top speed, too few to conclude on this point.
 
-![Retour au jeu](docs/figures/retour_au_jeu.png)
+![Return to play](docs/figures/retour_au_jeu.png)
 
-**8. Seuils féminins : ce que les seuils masculins font disparaître.**
-Les métriques physiques reprennent souvent des seuils calibrés sur le football
-masculin (sprint > 25 km/h, accélération haute > 3 m/s²). Le projet utilise
-désormais des seuils calibrés sur le football féminin d'élite : course
-13–19 km/h, haute intensité > 19 km/h, sprint > 23 km/h, accélération haute
-> 2,7 m/s².
+**8. Women-specific thresholds: what men's thresholds make disappear.**
+Physical metrics often reuse thresholds calibrated on men's football (sprint > 25 km/h, high
+acceleration > 3 m/s²). The project now uses thresholds calibrated on elite women's football:
+running 13–19 km/h, high intensity > 19 km/h, sprint > 23 km/h, high acceleration > 2.7 m/s².
 
-> **Source des seuils féminins.** Ils ont été présentés par SkillCorner lors du
-> webinaire public « Women's Football: Dedicated Data, Smarter Decisions »
-> (12 octobre 2026), dont la présentation a été transmise à toutes les personnes
-> inscrites. SkillCorner les a validés en match, par tracking vidéo, sur
-> 13 championnats féminins. Ce projet refait la même vérification, de façon
-> indépendante, sur le GPS de SoccerMon.
+> **Source of the women's thresholds.** They were presented by SkillCorner in the public
+> webinar "Women's Football: Dedicated Data, Smarter Decisions" (12 October 2026), whose
+> slides were sent to everyone registered. SkillCorner validated them in matches, with video
+> tracking, on 13 women's leagues. This project repeats the same check, independently, on the
+> SoccerMon GPS data.
 
-SoccerMon couvre deux équipes de Toppserien (Norvège), l'un des championnats de
-cette étude, mais en GPS et sur les entraînements comme sur les matchs. Sur
-7 879 jours-joueuses (46 joueuses classées) :
+SoccerMon covers two teams from the Toppserien (Norway), one of the leagues in that study, but
+with GPS and in training as well as in matches. Over 7,879 player-days (46 ranked players):
 
-| | Seuil masculin | Seuil féminin |
+| | Men's threshold | Women's threshold |
 |---|---|---|
-| Jours avec au moins un mètre de sprint | 44 % (> 25 km/h) | **67 %** (> 23 km/h) |
-| Distance de sprint médiane par jour | 0 m | **7,8 m** |
-| Jours avec au moins une accélération haute | 43 % (> 3 m/s²) | **65 %** (> 2,7 m/s²) |
-| Accélérations hautes médianes par jour | 0 | **1** |
+| Days with at least one metre of sprint | 44% (> 25 km/h) | **67%** (> 23 km/h) |
+| Median sprint distance per day | 0 m | **7.8 m** |
+| Days with at least one high acceleration | 43% (> 3 m/s²) | **65%** (> 2.7 m/s²) |
+| Median high accelerations per day | 0 | **1** |
 
-- **Couverture : le résultat de SkillCorner se retrouve.** Avec les seuils
-  masculins, plus de la moitié des journées valent 0 en sprint et en
-  accélérations hautes ; avec les seuils féminins, deux tiers des journées
-  deviennent mesurables.
-- **Classement des joueuses : peu de différence ici.** Le classement par
-  accélérations hautes est presque identique avec les deux seuils (corrélation
-  de rang 0,96), et aucune joueuse ne passe du quart inférieur à la moitié
-  supérieure. SkillCorner travaille match par match, où les efforts rares valent
-  souvent 0 ; ici, les moyennes portent sur des dizaines de jours par joueuse,
-  ce qui lisse cet effet.
-- **Stabilité** : même avec 20 jours par joueuse, le classement ne se reproduit
-  pas d'un échantillon de jours à l'autre (corrélation < 0,8), avec les deux
-  seuils. À l'entraînement, le volume de sprint dépend surtout du contenu de la
-  séance, plus que de la joueuse.
+- **Coverage: SkillCorner's result is found again.** With the men's thresholds, more than half
+  of the days are at 0 for sprints and high accelerations; with the women's thresholds, two
+  thirds of the days can be measured.
+- **Ranking of players: little difference here.** The ranking by high accelerations is almost
+  identical under both thresholds (rank correlation 0.96), and no player moves from the bottom
+  quarter to the top half. SkillCorner works match by match, where rare efforts are often at 0;
+  here, averages cover dozens of days per player, which smooths this effect.
+- **Stability**: even with 20 days per player, the ranking does not repeat from one sample of
+  days to another (correlation < 0.8), under either threshold. In training, sprint volume
+  depends mostly on the content of the session, more than on the player.
 
-Les seuils SoccerMon (16 et 20 km/h) et masculins restent calculés et exportés
-pour comparaison (`outputs/tables/seuils_*.csv`).
+The SoccerMon thresholds (16 and 20 km/h) and the men's thresholds are still computed and
+exported for comparison (`outputs/tables/seuils_*.csv`).
 
-![Seuils masculins et féminins](docs/figures/seuils_couverture.png)
+![Men's and women's thresholds](docs/figures/seuils_couverture.png)
 
-### Titulaires et non-titulaires : qui rattrape la charge du match ? (exploratoire)
+### Starters and non-starters: who makes up for the match load? (exploratory)
 
-Question : sur un cycle complet (jour de match et jours jusqu’au match suivant),
-une joueuse qui n’a pas débuté reçoit-elle la même charge que lorsqu’elle est
-titulaire ? SoccerMon ne donne ni les feuilles de match ni les minutes jouées,
-donc les rôles sont déduits du GPS (règle fixée avant de regarder les résultats) :
+Question: over a full cycle (match day and the days until the next match), does a player who
+did not start receive the same load as when she starts? SoccerMon gives neither line-ups nor
+minutes played, so roles are inferred from the GPS (rule set before looking at the results):
 
-- jour de match : au moins 8 joueuses d’une équipe à plus de 7 km ;
-- titulaire : l’une des 11 plus grandes distances de l’équipe ce jour-là ;
-  non-titulaire : moins de 5 km ; les cas intermédiaires sont écartés ;
-- comparaison **chez la même joueuse** (au moins 3 cycles dans chaque rôle) :
-  37 joueuses, 912 cycles (678 titulaire, 234 non-titulaire) ;
-- intervalles à 95 % par bootstrap sur les joueuses (2 000 tirages).
+- match day: at least 8 players of a team above 7 km;
+- starter: one of the 11 longest distances of the team that day;
+  non-starter: less than 5 km; cases in between are left out;
+- comparison **within the same player** (at least 3 cycles in each role):
+  37 players, 912 cycles (678 as a starter, 234 as a non-starter);
+- 95% intervals by bootstrap over players (2,000 draws).
 
-| Charge du cycle (non-titulaire / titulaire) | Rapport | IC 95 % |
+| Load over the cycle (non-starter / starter) | Ratio | 95% CI |
 |---|---|---|
-| Sprint | 0,50 | 0,34 – 0,78 |
-| Haute intensité | 0,63 | 0,53 – 0,76 |
-| Distance | 0,69 | 0,63 – 0,76 |
-| Décélérations hautes | 0,70 | 0,60 – 0,82 |
-| Accélérations hautes | 0,85 | 0,71 – 1,02 |
+| Sprint | 0.50 | 0.34 – 0.78 |
+| High intensity | 0.63 | 0.53 – 0.76 |
+| Distance | 0.69 | 0.63 – 0.76 |
+| High decelerations | 0.70 | 0.60 – 0.82 |
+| High accelerations | 0.85 | 0.71 – 1.02 |
 
-- **Le manque n’est pas rattrapé** : sur les jours d’entraînement qui suivent le
-  match, une non-titulaire fait autant que lorsqu’elle a débuté (distance × 1,02 ;
-  sprint × 0,82, intervalle 0,42 – 1,64). Sur le cycle, elle termine avec la
-  moitié du sprint.
-- Les accélérations hautes sont les moins touchées, les sprints les plus touchés.
+- **The gap is not made up**: on the training days after the match, a non-starter does as much
+  as when she started (distance × 1.02; sprint × 0.82, interval 0.42 – 1.64). Over the cycle,
+  she ends up with half the sprint distance.
+- High accelerations are the least affected, sprints the most.
 
-Limites : rôles déduits du GPS (une remplaçante entrée tôt peut être classée
-titulaire, d’où l’exclusion des cas intermédiaires) ; deux équipes, une saison ;
-aucune information sur un travail complémentaire hors GPS.
+Limits: roles inferred from the GPS (a substitute who came on early may be classified as a
+starter, which is why cases in between are excluded); two teams, one season; no information on
+extra work done without GPS.
 
-Script : `scripts/etude_non_titulaires.py` (sorties dans `outputs/tables/non_titulaires_ratios.csv`).
+Script: `scripts/etude_non_titulaires.py` (output in `outputs/tables/non_titulaires_ratios.csv`).
 
-![Titulaires et non-titulaires](docs/figures/non_titulaires.png)
+![Starters and non-starters](docs/figures/non_titulaires.png)
 
-## Ce que fait le pipeline
+## What the pipeline does
 
-| Étape | Contenu | Fichier |
+| Step | Content | File |
 |---|---|---|
-| Chargement | lecture des CSV SoccerMon (une colonne par joueuse), passage au format long, détection automatique des équipes | `R/01_load.R` |
-| Contrôle qualité | complétude par joueuse et variable, valeurs hors bornes ou non numériques, doublons, cohérence entre l'ACWR fourni et l'ACWR recalculé | `R/02_quality.R` |
-| Indicateurs | sRPE, charge aiguë/chronique (glissante et EWMA), ACWR, monotonie, strain, wellness en z-score individuel, points d'attention ; niveau de la base (chronique / normale de la joueuse), ACWR de course rapide et de sprint, contexte des alertes | `R/03_load_metrics.R` |
-| Visualisation | vue qualité, vue équipe (charge hebdomadaire), vue joueuse (charge + ACWR, wellness), profil pré-blessure | `R/04_figures.R` |
-| Rapport | rapport HTML autonome à destination du staff | `report/rapport_charge.Rmd` |
-| Tableau de bord | export des données (`docs/data.js`) pour la page web interactive `docs/index.html`, publiée avec GitHub Pages | `R/05_dashboard.R` |
-| Retour au jeu | absences d'au moins 14 jours (individuelles ou collectives), référence des 28 jours précédents, courbes de reprise semaine par semaine (sRPE, haute intensité, vitesse max, profil A-S) | `R/07_return.R` |
-| Profil accélération-vitesse | accélération maximale par tranche de 0,2 m/s à partir du GPS brut, ajustement A0 / S0 (Morin et al., 2021) | `R/08_as_profile.R` (calculé par `run_gps.R`) |
-| Seuils masculins / féminins | couverture, stabilité du classement des joueuses et profils cachés selon les seuils | `R/09_thresholds.R` |
-| Charge perçue et GPS | part de la sRPE expliquée par le GPS (modèle mixte avec effet joueuse), jour par jour et séance par séance, indicateur par indicateur, contribution propre, seuils féminins contre masculins ; bloc « Charge perçue et GPS » de l'onglet Recherche du tableau de bord | `R/12_srpe_gps.R` |
-| Charge externe (GPS) | lecture des ~10 000 fichiers GPS (un par joueuse et par jour), distance totale, bandes de vitesse SoccerMon, féminines et masculines, vitesse max maintenue 1 s, explosivité (temps jusqu'à 19 km/h), vitesse max, accélérations et décélérations > 2 m/s² | `R/06_gps.R`, `run_gps.R` |
+| Loading | reads the SoccerMon CSV files (one column per player), converts to long format, detects the teams automatically | `R/01_load.R` |
+| Quality control | completeness by player and variable, out-of-range or non-numeric values, duplicates, consistency between the ACWR provided and the ACWR recomputed | `R/02_quality.R` |
+| Indicators | sRPE, acute/chronic load (rolling and EWMA), ACWR, monotony, strain, wellness as individual z-scores, points of attention; level of the base (chronic / player's normal), ACWR of fast running and sprinting, context of the alerts | `R/03_load_metrics.R` |
+| Visualisation | quality view, team view (weekly load), player view (load + ACWR, wellness), pre-injury profile | `R/04_figures.R` |
+| Report | standalone HTML report for the staff | `report/rapport_charge.Rmd` |
+| Dashboard | exports the data (`docs/data.js`) for the interactive web page `docs/index.html`, published with GitHub Pages | `R/05_dashboard.R` |
+| Return to play | absences of at least 14 days (individual or collective), reference from the previous 28 days, week-by-week return curves (sRPE, high intensity, top speed, A-S profile) | `R/07_return.R` |
+| Acceleration-speed profile | maximum acceleration per 0.2 m/s bin from the raw GPS, A0 / S0 fit (Morin et al., 2021) | `R/08_as_profile.R` (run by `run_gps.R`) |
+| Men's / women's thresholds | coverage, stability of the ranking of players and hidden profiles by threshold | `R/09_thresholds.R` |
+| Perceived load and GPS | share of sRPE explained by the GPS (mixed model with a player effect), day by day and session by session, indicator by indicator, own contribution, women's against men's thresholds; "Perceived load and GPS" block in the Research tab of the dashboard | `R/12_srpe_gps.R` |
+| External load (GPS) | reads the ~10,000 GPS files (one per player and per day), total distance, SoccerMon, women's and men's speed bands, top speed held for 1 s, explosiveness (time to 19 km/h), top speed, accelerations and decelerations > 2 m/s² | `R/06_gps.R`, `run_gps.R` |
 
-Tous les seuils (fenêtres, zone d'ACWR, monotonie, seuil wellness, couverture
-minimale) sont réglables dans `R/00_config.R`.
+All thresholds (windows, ACWR zone, monotony, wellness threshold, minimum coverage) can be set
+in `R/00_config.R`.
 
-## Choix méthodologiques
+## Method choices
 
-- **Jours sans déclaration** : valent 0 dans SoccerMon. Analyse limitée à la
-  période active de chaque joueuse ; un jour est « documenté » s'il a une charge > 0
-  ou un wellness rempli ; **aucune alerte sous 70 % de jours documentés** sur 28 j.
-- **Contexte équipe** : une alerte d'ACWR n'est émise que si la joueuse sort de la
-  zone alors que la médiane de son équipe y reste, avec un écart d'au moins 0,2
-  (pas d'alerte pendant une coupure ou une reprise collective).
-- **Persistance et épisodes** : alerte de charge au 3ᵉ jour consécutif hors zone,
-  et jours d'alerte consécutifs regroupés en un épisode, pour limiter la fatigue
-  d'alerte. Le wellness reste un signal du jour (pas de persistance exigée).
-- **Valeurs suspectes** : mises à NA pour le calcul, jamais corrigées en silence, et
-  listées dans `outputs/tables/qc_valeurs_suspectes.csv`.
-- **ACWR en EWMA** (Williams et al., 2017) plutôt qu'en moyennes glissantes seules,
-  car il réagit moins aux pics isolés. Les deux versions sont calculées.
-- **Wellness individualisé** : chaque item est comparé aux 28 jours *précédents* de la
-  joueuse (sans le jour courant). Une joueuse qui note toujours 3/5 n'est pas
-  comparée à une joueuse qui note toujours 5/5.
-- **GPS : une ligne par instant.** Dans les fichiers SoccerMon, chaque instant GPS
-  (10 Hz) est répété ~10 fois, car l'accéléromètre enregistre à 100 Hz sur des lignes
-  séparées. Une seule ligne est gardée par instant, sinon les distances seraient
-  multipliées par 10. La distance est intégrée avec le vrai pas de temps entre deux
-  mesures ; les trous de signal de plus d'une seconde ne sont pas comblés et leur
-  part est mesurée. Vitesses > 36 km/h écartées, vitesse max lissée sur 0,5 s.
-- **Ratio et valeurs absolues** : la normale de la joueuse est la médiane de sa
-  charge chronique sur les 365 jours *précédents* (jours interprétables, 28 au
-  minimum). Base basse sous 75 %, haute au-dessus de 125 % (réglables).
-- **ACWR GPS** : même EWMA 7 j / 28 j, en mètres par jour. Un jour sans GPS ni charge
-  déclarée compte 0 m (repos) ; un jour sans GPS mais avec une charge > 0 est
-  manquant (séance non captée) et ne met pas à jour la moyenne. Ratio interprétable
-  seulement si au moins 70 % des jours actifs des 28 derniers jours ont un fichier
-  GPS : le capteur n'est porté que sur ~60 % des séances déclarées.
-- **Points d'attention, pas prédictions** : l'ACWR est débattu dans la littérature
-  (Impellizzeri et al., 2020). Il sert ici de repère de progressivité de la charge.
+- **Days with no report**: worth 0 in SoccerMon. The analysis is limited to each player's active
+  period; a day is "documented" if it has a load > 0 or a completed wellness questionnaire;
+  **no alert below 70% of documented days** over 28 days.
+- **Team context**: an ACWR alert is only issued if the player leaves the zone while the median
+  of her team stays in it, with a gap of at least 0.2 (no alert during a collective break or return).
+- **Persistence and episodes**: load alert on the 3rd consecutive day outside the zone, and
+  consecutive alert days grouped into one episode, to limit alert fatigue. Wellness remains a
+  signal of the day (no persistence required).
+- **Suspicious values**: set to NA for the calculation, never corrected silently, and listed in
+  `outputs/tables/qc_valeurs_suspectes.csv`.
+- **EWMA ACWR** (Williams et al., 2017) rather than rolling averages alone, because it reacts
+  less to isolated peaks. Both versions are computed.
+- **Individualised wellness**: each item is compared with the player's *previous* 28 days
+  (without the current day). A player who always answers 3/5 is not compared with a player who
+  always answers 5/5.
+- **GPS: one row per instant.** In the SoccerMon files, each GPS instant (10 Hz) is repeated
+  ~10 times, because the accelerometer records at 100 Hz on separate rows. Only one row is kept
+  per instant, otherwise distances would be multiplied by 10. Distance is integrated with the
+  true time step between two measurements; signal gaps of more than one second are not filled,
+  and their share is measured. Speeds > 36 km/h are removed, top speed is smoothed over 0.5 s.
+- **Ratio and absolute values**: the player's normal is the median of her chronic load over the
+  *previous* 365 days (days that can be read, 28 at least). Low base below 75%, high above 125%
+  (adjustable).
+- **GPS ACWR**: same 7-day / 28-day EWMA, in metres per day. A day with neither GPS nor reported
+  load counts as 0 m (rest); a day with no GPS but a load > 0 is missing (session not recorded)
+  and does not update the average. The ratio can only be read if at least 70% of the active days
+  in the last 28 days have a GPS file: the sensor is worn in only ~60% of reported sessions.
+- **Points of attention, not predictions**: the ACWR is debated in the literature
+  (Impellizzeri et al., 2020). Here it is used as a marker of load progression.
 
-## Lancer le projet
+## Running the project
 
-### 1. Prérequis
-R ≥ 4.2 et les packages :
+### 1. Requirements
+R ≥ 4.2 and the packages:
 ```r
 install.packages(c("dplyr", "tidyr", "readr", "purrr", "stringr",
                    "ggplot2", "scales", "rmarkdown", "knitr", "jsonlite",
-                   "arrow"))   # arrow : lecture des fichiers GPS (parquet)
+                   "arrow"))   # arrow: reads the GPS files (parquet)
 ```
 
-### 2. Données
-Télécharger **uniquement la partie subjective** de SoccerMon (environ 10 Mo ; la partie
-GPS fait environ 92 Go) depuis Zenodo, DOI
-[10.5281/zenodo.10033832](https://doi.org/10.5281/zenodo.10033832), puis décompresser
-l'archive dans `data/raw/`. Le chargeur cherche les fichiers (`daily_load.csv`,
-`fatigue.csv`, …) dans tous les sous-dossiers.
+### 2. Data
+Download **only the subjective part** of SoccerMon (about 10 MB; the GPS part is about 92 GB)
+from Zenodo, DOI [10.5281/zenodo.10033832](https://doi.org/10.5281/zenodo.10033832), then unzip
+the archive into `data/raw/`. The loader looks for the files (`daily_load.csv`,
+`fatigue.csv`, …) in every subfolder.
 
-**GPS (facultatif).** Télécharger les 4 archives `objective-*.zip` (~99 Go), les
-décompresser dans un dossier **en dehors du dépôt** (par ex. `~/Desktop/SoccerMon_GPS`),
-puis lancer une seule fois :
+**GPS (optional).** Download the 4 `objective-*.zip` archives (~99 GB), unzip them into a folder
+**outside the repository** (for example `~/Desktop/SoccerMon_GPS`), then run only once:
 ```bash
 Rscript run_gps.R ~/Desktop/SoccerMon_GPS
 ```
-Le script lit chaque fichier une seule fois, en parallèle (10 à 30 min selon la
-machine), peut être interrompu et relancé sans tout refaire, et écrit dans
-`data/processed/` :
-- `gps_daily.csv` : une ligne par joueuse et par jour, avec les seuils SoccerMon
-  (16 / 20 km/h), féminins (13 / 19 / 23 km/h, 1,4 / 2,7 m/s²) et masculins
-  (25 km/h, 3 m/s²), la vitesse max maintenue 1 s et l'explosivité ;
-- `as_sessions.csv` : accélération maximale par tranche de vitesse et par séance
-  (profil accélération-vitesse du module « Retour au jeu »).
+The script reads each file only once, in parallel (10 to 30 min depending on the machine), can be
+interrupted and restarted without redoing everything, and writes into `data/processed/`:
+- `gps_daily.csv`: one row per player and per day, with the SoccerMon (16 / 20 km/h), women's
+  (13 / 19 / 23 km/h, 1.4 / 2.7 m/s²) and men's (25 km/h, 3 m/s²) thresholds, top speed held for
+  1 s and explosiveness;
+- `as_sessions.csv`: maximum acceleration per speed bin and per session (acceleration-speed
+  profile of the "Return to play" module).
 
-Ces tables sont versionnées dans le dépôt : le reste du pipeline n'a plus besoin
-des 99 Go.
+These tables are versioned in the repository: the rest of the pipeline no longer needs the 99 GB.
 
-### 3. Exécution
+### 3. Run
 ```bash
 Rscript run_pipeline.R
-# ou avec un autre dossier de données :
-SOCCERMON_DIR=/chemin/vers/soccermon Rscript run_pipeline.R
+# or with another data folder:
+SOCCERMON_DIR=/path/to/soccermon Rscript run_pipeline.R
 ```
-Sorties : `outputs/rapport_charge.html`, `outputs/figures/`, `outputs/tables/`, et le
-tableau de bord dans `docs/` (ouvrir `docs/index.html` dans un navigateur).
+Outputs: `outputs/rapport_charge.html`, `outputs/figures/`, `outputs/tables/`, and the dashboard
+in `docs/` (open `docs/index.html` in a browser).
 
-Les figures de ce README (`docs/figures/`) sont produites à partir de `docs/data.js`,
-dans la charte visuelle du portfolio : `python3 scripts/figures_charte.py`
-(matplotlib, pandas ; les polices DM Serif Display et Lato sont téléchargées au premier lancement).
+The figures in this README (`docs/figures/`) are produced from `docs/data.js`, with the visual
+identity of the portfolio: `python3 scripts/figures_charte.py`
+(matplotlib, pandas; the DM Serif Display and Lato fonts are downloaded on first run).
 
-Les joueuses apparaissent sous des noms courts (A-01, B-01…) attribués par ordre
-d'arrivée dans les données ; la correspondance avec les identifiants SoccerMon est
-dans `outputs/tables/correspondance_joueuses.csv`.
+Players appear under short names (A-01, B-01…) given in their order of arrival in the data; the
+match with the SoccerMon identifiers is in `outputs/tables/correspondance_joueuses.csv`.
 
-### Tester sans les données
+### Testing without the data
 ```bash
-Rscript tests/make_test_data.R            # jeu SYNTHÉTIQUE au format SoccerMon
-Rscript tests/make_test_gps.R             # GPS synthétiques (≈ 1,5 Go de CSV)
+Rscript tests/make_test_data.R            # SYNTHETIC dataset in the SoccerMon format
+Rscript tests/make_test_gps.R             # synthetic GPS (≈ 1.5 GB of CSV)
 Rscript run_gps.R data/test_gps
 SOCCERMON_DIR=data/test Rscript run_pipeline.R
 ```
-Les résultats obtenus sur ce jeu de test n'ont aucune valeur sportive. Il sert
-uniquement à vérifier que le code tourne.
+Results obtained on this test set have no sporting value. It is only used to check that the code
+runs.
 
-## Limites et suites
+## Limits and next steps
 
-- Blessures **auto-déclarées** (douleur mineure ou majeure), sans diagnostic médical.
-- Analyse pré-blessure **descriptive**. Étape suivante : comparer avec des fenêtres
-  sans blessure, avec un modèle mixte (effet aléatoire joueuse).
-- GPS : la fréquence cardiaque enregistrée n'est pas exploitable (ceinture absente
-  sur la plupart des séances) ; pas de distinction entraînement / match dans les
-  fichiers.
-- ACWR GPS calculé, mais **pas encore d'alerte** sur cet indicateur : seuils à
-  définir avec le staff (risque de multiplier les alertes).
-- Étape suivante : contexte du microcycle (J-1, J+1 du match) pour lire la charge
-  selon le jour de la semaine, si les dates de match peuvent être identifiées.
+- **Self-reported** injuries (minor or major pain), with no medical diagnosis.
+- **Descriptive** pre-injury analysis. Next step: compare with windows without injury, using a
+  mixed model (random player effect).
+- GPS: the heart rate recorded cannot be used (no belt in most sessions); no distinction between
+  training and matches in the files.
+- GPS ACWR computed, but **no alert yet** on this indicator: thresholds to be defined with the
+  staff (risk of multiplying alerts).
+- Next step: microcycle context (match day −1, +1) to read the load by day of the week, if match
+  dates can be identified.
 
-## Références
+## References
 
-- SkillCorner (2026). *Women's Football: Dedicated Data, Smarter Decisions*, webinaire public du 12 octobre 2026 (seuils de vitesse et d'accélération féminins).
+- SkillCorner (2026). *Women's Football: Dedicated Data, Smarter Decisions*, public webinar of 12 October 2026 (women's speed and acceleration thresholds).
 - Morin J.-B. et al. (2021). In situ profiling of acceleration-speed. *Sports Biomechanics*.
 - Midoglu C. et al. (2024). *A large-scale multivariate soccer athlete health, performance, and position monitoring dataset.* Scientific Data, 11, 553.
 - Foster C. (1998). Monitoring training in athletes with reference to overtraining syndrome. *MSSE*.

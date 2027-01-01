@@ -46,6 +46,5 @@ def finish(fig, source, out):
     fig.text(0.845, 0.045, "Data & performance football", fontproperties=F["body"], fontsize=11, color=C["ink2"], ha="right", va="center")
     fig.savefig(out, facecolor=C["bg"]); plt.close(fig)
 
-def fr(x, dec=1, pct=False):
-    s = f"{x:,.{dec}f}".replace(",", " ").replace(".", ",")
-    return s + (" %" if pct else "")
+def num(x, dec=1, pct=False):
+    return f"{x:,.{dec}f}" + ("%" if pct else "")
